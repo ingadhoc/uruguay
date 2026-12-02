@@ -446,6 +446,12 @@ msgid "Partner"
 msgstr "Contacto"
 
 #. module: l10n_uy_reports_ux
+#. odoo-javascript
+#: code:addons/l10n_uy_reports_ux/static/src/components/partner_ledger/filters.js:0
+msgid "Partner Identification"
+msgstr "Identificación del contacto"
+
+#. module: l10n_uy_reports_ux
 #: model:ir.model.fields,field_description:l10n_uy_reports_ux.field_account_uy_vat_line__partner_name
 msgid "Partner Name"
 msgstr "Nombre de la empresa"
