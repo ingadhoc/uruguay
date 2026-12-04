@@ -508,23 +508,33 @@ class StockPicking(models.Model):
     def _l10n_uy_stock_cfe_A_receptor(self):
         """XML Section A (Encabezado / Receptor)"""
         self.ensure_one()
-        doc_type = self.partner_id._l10n_uy_edi_get_doc_type()
+        # The receiver is the legal entity, even when the delivery goes to one of its contacts
+        receptor = self.partner_id.commercial_partner_id
+        doc_type = receptor._l10n_uy_edi_get_doc_type()
         values = {
             "TipoDocRecep": doc_type or None,  # A60
-            "CodPaisRecep": self.partner_id.country_id.code or ("UY" if doc_type in [2, 3] else "99"),  # A61
-            "DocRecep": self.partner_id.vat if doc_type in [1, 2, 3] else None,  # A62
-            "DocRecepExt": self.partner_id.vat if doc_type not in [1, 2, 3] else None,  # A62.1
-            "RznSocRecep": self.partner_id.name[:150] or None,  # A63
-            "DirRecep": self.partner_id._l10n_uy_edi_get_fiscal_address() or None,  # A64
-            "CiudadRecep": self.partner_id.city and self.partner_id.city[:30] or None,  # A65
-            "DeptoRecep": self.partner_id.state_id and self.partner_id.state_id.name[:30] or None,  # A66
-            "PaisRecep": self.partner_id.country_id and self.partner_id.country_id.name or None,  # A66.1
+            "CodPaisRecep": receptor.country_id.code or ("UY" if doc_type in [2, 3] else "99"),  # A61
+            "DocRecep": receptor.vat if doc_type in [1, 2, 3] else None,  # A62
+            "DocRecepExt": receptor.vat if doc_type not in [1, 2, 3] else None,  # A62.1
+            "RznSocRecep": receptor.name[:150] or None,  # A63
+            "DirRecep": receptor._l10n_uy_edi_get_fiscal_address() or None,  # A64
+            "CiudadRecep": receptor.city and receptor.city[:30] or None,  # A65
+            "DeptoRecep": receptor.state_id and receptor.state_id.name[:30] or None,  # A66
+            "PaisRecep": receptor.country_id and receptor.country_id.name or None,  # A66.1
             "InfoAdicional": self.l10n_uy_edi_document_id._get_legends("receiver", self) or None,  # A68
-            "LugarDestEnt": self.l10n_uy_edi_place_of_delivery or None,  # A69
+            "LugarDestEnt": self.l10n_uy_edi_place_of_delivery
+            or self._l10n_uy_edi_get_delivery_address()
+            or None,  # A69
         }
         empty_values = {}.fromkeys(["CompraID"], None)
         values.update(empty_values)
         return values
+
+    def _l10n_uy_edi_get_delivery_address(self):
+        self.ensure_one()
+        if self.partner_id.type == "delivery":
+            return (self.partner_id.contact_address_complete or "")[:100]
+        return False
 
     def _l10n_uy_stock_cfe_A_totals(self):
         """XML Section C (SUBTOTALES INFORMATIVOS)"""
@@ -566,6 +576,21 @@ class StockPicking(models.Model):
         res.update(empty_values)
         return res
 
+    @api.model
+    def _l10n_uy_edi_split_nom_item(self, name, max_len=80):
+        """Split a product name into NomItem (B7, up to max_len chars) and the rest, which goes to DscItem (B8).
+
+        If the limit falls inside a word, the whole word goes to the rest. Any whitespace (non-breaking spaces
+        included) is a valid cut point.
+        """
+        name = (name or "").replace("\n", " ").replace("\r", " ").strip()
+        if len(name) <= max_len:
+            return name or "-", ""
+        cut = max_len
+        if not name[max_len].isspace():
+            cut = next((i for i in range(max_len - 1, 0, -1) if name[i].isspace()), max_len)
+        return name[:cut].rstrip(), name[cut:].strip()
+
     def _l10n_uy_stock_cfe_B_details(self):
         self.ensure_one()
         res = []
@@ -575,13 +600,17 @@ class StockPicking(models.Model):
         #     invoice_ind = 10  # For B4
 
         for k, line in enumerate(self.move_line_ids, start=1):
+            nom_item, name_rest = self._l10n_uy_edi_split_nom_item(line.display_name)
+            description = (line.description_picking or "").strip()
+            # The picking description defaults to the product name: only report it when it adds something
+            product = line.product_id
+            if description in {line.display_name, product.display_name, product.name}:
+                description = False
             temp = {
                 "NroLinDet": k,  # B1
                 "IndFact": None,  # B4
-                "NomItem": line.display_name,  # B7
-                "DscItem": line.description_picking
-                if line.description_picking and line.description_picking != line.display_name
-                else None,  # B8
+                "NomItem": nom_item,  # B7
+                "DscItem": " - ".join(filter(None, [name_rest, description])) or None,  # B8
                 "Cantidad": line.quantity,  # B9
                 "UniMed": line.product_uom_id.name[:4] if line.product_uom_id else "N/A",  # B10
                 # "PrecioUnitario": line.price_unit,  # B11 como encuentro el precio unitario para facturas de expo ?
