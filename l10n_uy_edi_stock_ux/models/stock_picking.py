@@ -1,4 +1,4 @@
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 
@@ -22,7 +22,47 @@ class StockPicking(models.Model):
             if "CodItem" not in item:
                 item["l10n_uy_ux_cod_items"] = product._l10n_uy_edi_get_cod_items()
             nom_item = product.with_context(display_default_code=False).display_name or line.display_name
-            item["NomItem"] = nom_item[:80]
+            item["NomItem"], name_rest = self._l10n_uy_edi_split_nom_item(nom_item)
+            description = (line.description_picking or "").strip()
+            # The picking description defaults to the product name: only report it when it adds something
+            if description in {line.display_name, product.display_name, product.name, nom_item}:
+                description = False
+            item["DscItem"] = " - ".join(filter(None, [name_rest, description])) or None
+        return res
+
+    @api.model
+    def _l10n_uy_edi_split_nom_item(self, name, max_len=80):
+        """Split a product name into NomItem (B7, up to max_len chars, without splitting words) and the rest"""
+        name = (name or "").replace("\n", " ").replace("\r", " ").strip()
+        if len(name) <= max_len:
+            return name or "-", ""
+        cut = max_len
+        if not name[max_len].isspace():
+            cut = next((i for i in range(max_len - 1, 0, -1) if name[i].isspace()), max_len)
+        return name[:cut].rstrip(), name[cut:].strip()
+
+    def _l10n_uy_stock_cfe_A_receptor(self):
+        """Report the company as receiver (A60 to A66.1) when the delivery goes to one of its contacts"""
+        res = super()._l10n_uy_stock_cfe_A_receptor()
+        if res.get("LugarDestEnt"):
+            res["LugarDestEnt"] = res["LugarDestEnt"][:100]  # A69
+        receptor = self.partner_id.commercial_partner_id
+        if receptor == self.partner_id:
+            return res
+        doc_type = receptor._l10n_uy_edi_get_doc_type()
+        res.update(
+            {
+                "TipoDocRecep": doc_type or None,  # A60
+                "CodPaisRecep": receptor.country_id.code or ("UY" if doc_type in [2, 3] else "99"),  # A61
+                "DocRecep": receptor.vat if doc_type in [1, 2, 3] else None,  # A62
+                "DocRecepExt": receptor.vat if doc_type not in [1, 2, 3] else None,  # A62.1
+                "RznSocRecep": receptor.name[:150] or None,  # A63
+                "DirRecep": receptor._l10n_uy_edi_get_fiscal_address() or None,  # A64
+                "CiudadRecep": receptor.city and receptor.city[:30] or None,  # A65
+                "DeptoRecep": receptor.state_id and receptor.state_id.name[:30] or None,  # A66
+                "PaisRecep": receptor.country_id and receptor.country_id.name or None,  # A66.1
+            }
+        )
         return res
 
     # Buttons
