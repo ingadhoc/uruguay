@@ -18,8 +18,8 @@ class TestPartnerLedger(TestAccountReportsCommon):
         cls.report = cls.env.ref("account_reports.partner_ledger_report")
         cls.date = fields.Date.today()
 
-        cls.with_ci = cls._create_partner("Perez Juan", "34020101")
-        cls.without_vat = cls._create_partner("Silva Ana", False)
+        cls.with_ci = cls._create_partner("Perez Juan", {"additional_identifiers": {"UY_CI": "34020101"}})
+        cls.without_vat = cls._create_partner("Silva Ana", {})
         cls.env["account.move"].create(
             {
                 "move_type": "entry",
@@ -46,13 +46,12 @@ class TestPartnerLedger(TestAccountReportsCommon):
         ).action_post()
 
     @classmethod
-    def _create_partner(cls, name, vat):
+    def _create_partner(cls, name, identifiers):
         return cls.env["res.partner"].create(
             {
                 "name": name,
-                "vat": vat,
-                "l10n_latam_identification_type_id": cls.env.ref("l10n_uy.it_ci").id,
                 "country_id": cls.env.ref("base.uy").id,
+                **identifiers,
             }
         )
 
@@ -64,13 +63,6 @@ class TestPartnerLedger(TestAccountReportsCommon):
             for line in lines
             if report._get_res_id_from_line_id(line["id"], "res.partner")
         }
-
-    def _activate_spanish(self):
-        # The Spanish names of the types are the long ones, as loaded by l10n_uy and l10n_latam_base
-        self.env["res.lang"]._activate_lang("es_419")
-        self.env.ref("l10n_uy.it_ci").update_field_translations("name", {"es_419": "Cédula de Identidad"})
-        self.env.ref("l10n_latam_base.it_pass").update_field_translations("name", {"es_419": "Pasaporte"})
-        return self.report.with_context(lang="es_419")
 
     def _patch_line_name(self, suffix_function):
         """Simulate another module that appends ``suffix_function(partner)`` to the partner line name."""
@@ -85,10 +77,8 @@ class TestPartnerLedger(TestAccountReportsCommon):
 
         return patch.object(handler, "_get_report_line_partners", with_suffix)
 
-    def test_identification_shown_by_default_with_short_code(self):
-        report = self._activate_spanish()
-
-        options, names = self._get_partner_line_names(report)
+    def test_identification_shown_by_default(self):
+        options, names = self._get_partner_line_names(self.report)
 
         self.assertTrue(options["l10n_uy_partner_identification"])
         self.assertEqual(names[self.with_ci.id], "Perez Juan (CI: 34020101)")
@@ -100,27 +90,19 @@ class TestPartnerLedger(TestAccountReportsCommon):
         self.assertFalse(options["l10n_uy_partner_identification"])
         self.assertEqual(names[self.with_ci.id], "Perez Juan")
 
-    def test_non_uruguayan_type_shown_in_user_language(self):
-        report = self._activate_spanish()
-        self.with_ci.l10n_latam_identification_type_id = self.env.ref("l10n_latam_base.it_pass")
+    def test_tax_id_shown_with_the_country_label(self):
+        self.with_ci.write({"additional_identifiers": False, "vat": "215521750017"})
 
-        names = self._get_partner_line_names(report)[1]
+        names = self._get_partner_line_names(self.report)[1]
 
-        self.assertEqual(names[self.with_ci.id], "Perez Juan (Pasaporte: 34020101)")
+        self.assertEqual(names[self.with_ci.id], "Perez Juan (RUT: 215521750017)")
 
-    def test_identification_of_l10n_ar_account_reports_is_replaced(self):
-        """l10n_ar_account_reports appends the type name in the user language: it shows only once with
-        the option on and not at all with it off."""
-        report = self._activate_spanish()
-
-        def ar_suffix(partner):
-            if partner.l10n_latam_identification_type_id.name and partner.vat:
-                return " (%s: %s)" % (partner.l10n_latam_identification_type_id.name, partner.vat)
-            return ""
-
-        with self._patch_line_name(ar_suffix):
-            names_on = self._get_partner_line_names(report)[1]
-            names_off = self._get_partner_line_names(report, {"l10n_uy_partner_identification": False})[1]
+    def test_identification_added_by_another_module_is_replaced(self):
+        """If another module also appends the identification, it shows only once with the option on
+        and not at all with it off."""
+        with self._patch_line_name(lambda partner: " (CI: 34020101)" if partner == self.with_ci else ""):
+            names_on = self._get_partner_line_names(self.report)[1]
+            names_off = self._get_partner_line_names(self.report, {"l10n_uy_partner_identification": False})[1]
 
         self.assertEqual(names_on[self.with_ci.id], "Perez Juan (CI: 34020101)")
         self.assertEqual(names_off[self.with_ci.id], "Perez Juan")
