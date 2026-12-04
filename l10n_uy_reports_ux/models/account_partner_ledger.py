@@ -9,28 +9,29 @@ class AccountPartnerLedgerReportHandler(models.AbstractModel):
         super()._custom_options_initializer(report, options, previous_options)
         options["l10n_uy_partner_identification"] = previous_options.get("l10n_uy_partner_identification", True)
 
-    def _build_partner_lines(self, report, options, level_shift=0):
-        # Done here and not in _get_report_line_partners so it runs after every override of it: if
-        # another module also appends the identification, it must show only once with the option on
-        # and not at all with it off.
-        lines, totals_by_column_group = super()._build_partner_lines(report, options, level_shift=level_shift)
-        show_identification = options.get("l10n_uy_partner_identification")
-        partner_id_by_line = {line["id"]: report._get_res_id_from_line_id(line["id"], "res.partner") for line in lines}
-        partners = self.env["res.partner"].browse(
-            [partner_id for partner_id in partner_id_by_line.values() if partner_id]
-        )
-        partner_by_id = {partner.id: partner for partner in partners}
+    def _custom_line_postprocessor(self, report, options, lines):
+        # Done after every label builder so the identification shows only once with the option on and
+        # not at all with it off, even if another module also appends it.
+        lines = super()._custom_line_postprocessor(report, options, lines)
+        partner_id_by_line = {}
         for line in lines:
-            partner = partner_by_id.get(partner_id_by_line[line["id"]])
+            model, res_id = report._get_model_info_from_id(line.id)
+            if model == "res.partner" and res_id:
+                partner_id_by_line[line.id] = res_id
+        partners = self.env["res.partner"].browse(set(partner_id_by_line.values()))
+        partner_by_id = {partner.id: partner for partner in partners}
+        show_identification = options.get("l10n_uy_partner_identification")
+        for line in lines:
+            partner = partner_by_id.get(partner_id_by_line.get(line.id))
             doc_info = partner and self._l10n_uy_get_partner_identification(partner)
             if not doc_info:
                 continue
             suffix = " (%s)" % doc_info
-            name = line["name"].replace(suffix, "")
+            name = (line.name or "").replace(suffix, "")
             if show_identification:
                 name = name[: 128 - len(suffix)] + suffix
-            line["name"] = name
-        return lines, totals_by_column_group
+            line.name = name
+        return lines
 
     def _l10n_uy_get_partner_identification(self, partner):
         identifier = partner._get_preferred_legal_entity_identifier_vals()

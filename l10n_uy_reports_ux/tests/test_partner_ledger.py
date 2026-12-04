@@ -57,25 +57,32 @@ class TestPartnerLedger(TestAccountReportsCommon):
 
     def _get_partner_line_names(self, report, previous_options=None):
         options = self._generate_options(report, self.date, self.date, default_options=previous_options)
-        lines = report._get_lines(options)
-        return options, {
-            report._get_res_id_from_line_id(line["id"], "res.partner"): line["name"]
-            for line in lines
-            if report._get_res_id_from_line_id(line["id"], "res.partner")
-        }
+        names = {}
+        for line in report._get_lines(options):
+            model, res_id = report._get_model_info_from_id(line.id)
+            if model == "res.partner" and res_id:
+                names[res_id] = line.name
+        return options, names
 
     def _patch_line_name(self, suffix_function):
-        """Simulate another module that appends ``suffix_function(partner)`` to the partner line name."""
+        """Simulate another module that appends ``suffix_function(partner)`` to the partner line label."""
         handler = type(self.env["account.partner.ledger.report.handler"])
-        original = handler._get_report_line_partners
+        original = handler._get_custom_groupby_map
 
-        def with_suffix(self_handler, options, partner, partner_values, level_shift=0):
-            res = original(self_handler, options, partner, partner_values, level_shift=level_shift)
-            if partner:
-                res["name"] += suffix_function(partner)
-            return res
+        def with_suffix(self_handler):
+            groupby_map = original(self_handler)
+            label_builder = groupby_map["partner_id"]["label_builder"]
 
-        return patch.object(handler, "_get_report_line_partners", with_suffix)
+            def new_label_builder(ids):
+                labels = label_builder(ids)
+                for partner in self_handler.env["res.partner"].browse([id for id in labels if id]):
+                    labels[partner.id] += suffix_function(partner)
+                return labels
+
+            groupby_map["partner_id"] = {**groupby_map["partner_id"], "label_builder": new_label_builder}
+            return groupby_map
+
+        return patch.object(handler, "_get_custom_groupby_map", with_suffix)
 
     def test_identification_shown_by_default(self):
         options, names = self._get_partner_line_names(self.report)
