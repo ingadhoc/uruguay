@@ -658,6 +658,12 @@ msgid "There was an error in the response %s"
 msgstr ""
 
 #. module: l10n_uy_ux
+#. odoo-python
+#: code:addons/l10n_uy_ux/models/l10n_uy_edi_document.py:0
+msgid "There was a problem with the connection with Uruware: %s"
+msgstr ""
+
+#. module: l10n_uy_ux
 #: model_terms:ir.ui.view,arch_db:l10n_uy_ux.view_move_form_inherit_l10n_uy_edi
 msgid ""
 "This CFE (Electronic Document) is not created yet, so if you try to print it"
