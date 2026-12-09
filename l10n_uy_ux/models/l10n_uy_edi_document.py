@@ -316,8 +316,9 @@ class L10nUyEdiDocument(models.Model):
         try:
             return company._get_zeep_client__(url, wsse=username_token, settings=Settings(raw_response=True))
         except Exception:
-            # zeep caches the WSDL before parsing it: drop it so an invalid one (e.g. a maintenance page) is not reused
-            company._get_zeep_cache__().pop(url, None)
+            # zeep caches every document (WSDL and the XSDs it imports) before parsing it: drop them all so an
+            # invalid one (e.g. a maintenance page) is not reused
+            company._get_zeep_cache__().clear()
             raise
 
     # Metodos nuevos

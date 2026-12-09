@@ -53,6 +53,25 @@ class TestWsdlCache(common.TestUyEdi):
 
         self.assertEqual([call.args[1] for call in load_remote_data.call_args_list], [self.url])
 
+    def test_invalid_imported_xsd_not_cached(self):
+        """An invalid XSD imported by the WSDL is not kept in the cache either"""
+        xsd_url = self.url.replace("?wsdl", "?xsd=xsd0")
+        wsdl_content = self.wsdl_content.replace(
+            b'<xs:schema elementFormDefault="qualified" targetNamespace="http://tempuri.org/">\n',
+            b'<xs:schema elementFormDefault="qualified" targetNamespace="http://tempuri.org/">\n'
+            b'      <xs:import namespace="http://tempuri.org/xsd0" schemaLocation="%s"/>\n' % xsd_url.encode(),
+            1,
+        )
+        self.assertIn(xsd_url.encode(), wsdl_content)
+        contents = {self.url: wsdl_content, xsd_url: b"Service under maintenance"}
+        with (
+            patch.object(Transport, "_load_remote_data", autospec=True, side_effect=lambda _self, url: contents[url]),
+            self.assertRaises(Exception),
+        ):
+            self.edi_doc._ucfe_get_client(self.company_uy, self.url)
+
+        self.assertFalse(self.company_uy._get_zeep_cache__())
+
     def test_invalid_wsdl_not_cached(self):
         """An invalid WSDL (e.g. a maintenance page with HTTP 200) is not kept in the cache"""
         with self._patch_wsdl_download(b"Service under maintenance"), self.assertRaises(Exception):
