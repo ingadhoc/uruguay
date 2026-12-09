@@ -41,6 +41,10 @@ class TestWsdlCache(common.TestUyEdi):
     def _patch_wsdl_download(self, content):
         return patch.object(Transport, "_load_remote_data", autospec=True, return_value=content)
 
+    def _patch_fields_get(self):
+        company_model = type(self.company_uy)
+        return patch.object(company_model, "fields_get", autospec=True, side_effect=company_model.fields_get)
+
     def test_wsdl_downloaded_once(self):
         """Only the first client downloads the WSDL, the next ones take it from the company cache"""
         with self._patch_wsdl_download(self.wsdl_content) as load_remote_data:
@@ -75,17 +79,31 @@ class TestWsdlCache(common.TestUyEdi):
 
         self.assertNotIn(self.url, self.company_uy._get_zeep_cache__())
 
+    def test_connection_check_skips_fields_get(self):
+        """With complete UCFE data the check does not describe every company field; with missing data it still
+        reports what is missing"""
+        with self._patch_fields_get() as fields_get:
+            self.assertFalse(self.edi_doc._is_connection_info_incomplete(self.company_uy))
+            fields_get.assert_not_called()
+
+            self.company_uy.l10n_uy_edi_ucfe_terminal_code = False
+            self.assertTrue(self.edi_doc._is_connection_info_incomplete(self.company_uy))
+            fields_get.assert_called()
+
     def test_flag_off_keeps_upstream_calls(self):
-        """With the flag off, each call builds its own upstream client, as before"""
+        """With the flag off, each call builds its own upstream client and the check describes every company
+        field, as before"""
         self.env["ir.config_parameter"].sudo().set_param(f"saas_feature.{FAST_UCFE_FLAG}", "")
         edi_model = type(self.edi_doc)
         with (
             patch("odoo.addons.l10n_uy_edi.models.l10n_uy_edi_document.Client") as upstream_client,
             patch.object(edi_model, "_ucfe_get_client", autospec=True) as get_client,
             patch.object(edi_model, "_process_response", autospec=True, return_value={}),
+            self._patch_fields_get() as fields_get,
         ):
             self.edi_doc._ucfe_ws_call(self.company_uy, "inbox", "Invoke", {})
             self.edi_doc._ucfe_ws_call(self.company_uy, "inbox", "Invoke", {})
 
         self.assertEqual(upstream_client.call_count, 2)
         get_client.assert_not_called()
+        fields_get.assert_called()
