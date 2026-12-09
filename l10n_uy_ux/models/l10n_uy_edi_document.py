@@ -143,7 +143,7 @@ class L10nUyEdiDocument(models.Model):
         Return:
             False if everything is ok,
             Message if there is a problem or something missing"""
-        res = super()._is_connection_info_incomplete(company)
+        res = self._ucfe_upstream_connection_check(company)
         inbox_url = self._get_ws_url("inbox", company)
         query_url = self._get_ws_url("query", company)
 
@@ -153,6 +153,33 @@ class L10nUyEdiDocument(models.Model):
                 "Testing environment with production data. Please check/adjust the configuration"
             )
         return res
+
+    @api.model
+    @flag(FAST_UCFE_FLAG, "_ucfe_upstream_connection_check_if_missing")
+    def _ucfe_upstream_connection_check(self, company):
+        return super()._is_connection_info_incomplete(company)
+
+    @api.model
+    def _ucfe_upstream_connection_check_if_missing(self, company):
+        # upstream builds its message with company.fields_get([]), which computes every selection of
+        # res.company (chart_template alone takes ~1 s) on each UCFE call: only call it if data is missing
+        fields_complete = all(
+            company[fname]
+            for fname in (
+                "l10n_uy_edi_ucfe_env",
+                "l10n_uy_edi_ucfe_password",
+                "l10n_uy_edi_ucfe_commerce_code",
+                "l10n_uy_edi_ucfe_terminal_code",
+            )
+        )
+        if (
+            fields_complete
+            and self._get_ws_url("inbox", company)
+            and self._get_ws_url("query", company)
+            and self._get_ucfe_username(company)
+        ):
+            return False
+        return super()._is_connection_info_incomplete(company)
 
     def _get_report_params(self):
         # EXTEND l10n_uy_edi
