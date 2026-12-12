@@ -613,6 +613,38 @@ msgid ""
 msgstr ""
 
 #. module: l10n_uy_ux
+<<<<<<< 9f48963db0910b6cd0819ac836a1241ad25622a9
+||||||| 9928e492445e17e37d7289e666dec886f27de185
+#: model_terms:ir.ui.view,arch_db:l10n_uy_ux.view_base_partner_update_from_padron_uy_form
+msgid "There are no more partners to update for this request..."
+msgstr ""
+
+#. module: l10n_uy_ux
+#. odoo-python
+#: code:addons/l10n_uy_ux/models/res_partner.py:0
+msgid "There was an error in the response %s"
+msgstr ""
+
+#. module: l10n_uy_ux
+=======
+#: model_terms:ir.ui.view,arch_db:l10n_uy_ux.view_base_partner_update_from_padron_uy_form
+msgid "There are no more partners to update for this request..."
+msgstr ""
+
+#. module: l10n_uy_ux
+#. odoo-python
+#: code:addons/l10n_uy_ux/models/res_partner.py:0
+msgid "There was an error in the response %s"
+msgstr ""
+
+#. module: l10n_uy_ux
+#. odoo-python
+#: code:addons/l10n_uy_ux/models/l10n_uy_edi_document.py:0
+msgid "There was a problem with the connection with Uruware: %s"
+msgstr ""
+
+#. module: l10n_uy_ux
+>>>>>>> 309006c7bf721f40bf89a07947ade7fc6315f1f4
 #: model_terms:ir.ui.view,arch_db:l10n_uy_ux.view_move_form_inherit_l10n_uy_edi
 msgid ""
 "This CFE (Electronic Document) is not created yet, so if you try to print it"

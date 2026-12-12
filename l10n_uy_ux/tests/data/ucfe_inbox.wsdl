@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+                  xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:xs="http://www.w3.org/2001/XMLSchema"
+                  xmlns:tns="http://tempuri.org/"
+                  targetNamespace="http://tempuri.org/">
+  <wsdl:types>
+    <xs:schema elementFormDefault="qualified" targetNamespace="http://tempuri.org/">
+      <xs:element name="Invoke">
+        <xs:complexType><xs:sequence><xs:element minOccurs="0" name="req" type="xs:string"/></xs:sequence></xs:complexType>
+      </xs:element>
+      <xs:element name="InvokeResponse">
+        <xs:complexType><xs:sequence><xs:element minOccurs="0" name="InvokeResult" type="xs:string"/></xs:sequence></xs:complexType>
+      </xs:element>
+    </xs:schema>
+  </wsdl:types>
+  <wsdl:message name="InvokeIn"><wsdl:part name="parameters" element="tns:Invoke"/></wsdl:message>
+  <wsdl:message name="InvokeOut"><wsdl:part name="parameters" element="tns:InvokeResponse"/></wsdl:message>
+  <wsdl:portType name="Inbox">
+    <wsdl:operation name="Invoke"><wsdl:input message="tns:InvokeIn"/><wsdl:output message="tns:InvokeOut"/></wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="InboxBinding" type="tns:Inbox">
+    <soap:binding transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="Invoke">
+      <soap:operation soapAction="http://tempuri.org/Invoke" style="document"/>
+      <wsdl:input><soap:body use="literal"/></wsdl:input>
+      <wsdl:output><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="InboxService">
+    <wsdl:port name="InboxPort" binding="tns:InboxBinding"><soap:address location="https://ucfe.example.com/Inbox"/></wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

@@ -4,8 +4,21 @@ import odoo.tools as tools
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.tools import safe_eval
+from odoo.tools.zeep import Settings
+from odoo.tools.zeep.wsse.username import UsernameToken
+from requests.exceptions import ConnectionError, HTTPError, Timeout
+
+try:
+    from odoo.addons.saas_client.feature_flag import flag
+except ImportError:
+
+    def flag(name, variant):
+        return lambda fn: fn
+
 
 _logger = logging.getLogger(__name__)
+
+FAST_UCFE_FLAG = "l10n_uy_ux_fast_ucfe"
 
 
 class L10nUyEdiDocument(models.Model):
@@ -104,7 +117,13 @@ class L10nUyEdiDocument(models.Model):
         Return:
             False if everything is ok,
             Message if there is a problem or something missing"""
+<<<<<<< 9f48963db0910b6cd0819ac836a1241ad25622a9
         res = super()._is_connection_info_incomplete(company, **extra_connection_info)
+||||||| 9928e492445e17e37d7289e666dec886f27de185
+        res = super()._is_connection_info_incomplete(company)
+=======
+        res = self._ucfe_upstream_connection_check(company)
+>>>>>>> 309006c7bf721f40bf89a07947ade7fc6315f1f4
         inbox_url = self._get_ws_url("inbox", company)
         query_url = self._get_ws_url("query", company)
 
@@ -114,6 +133,33 @@ class L10nUyEdiDocument(models.Model):
                 "Testing environment with production data. Please check/adjust the configuration"
             )
         return res
+
+    @api.model
+    @flag(FAST_UCFE_FLAG, "_ucfe_upstream_connection_check_if_missing")
+    def _ucfe_upstream_connection_check(self, company):
+        return super()._is_connection_info_incomplete(company)
+
+    @api.model
+    def _ucfe_upstream_connection_check_if_missing(self, company):
+        # upstream builds its message with company.fields_get([]), which computes every selection of
+        # res.company (chart_template alone takes ~1 s) on each UCFE call: only call it if data is missing
+        fields_complete = all(
+            company[fname]
+            for fname in (
+                "l10n_uy_edi_ucfe_env",
+                "l10n_uy_edi_ucfe_password",
+                "l10n_uy_edi_ucfe_commerce_code",
+                "l10n_uy_edi_ucfe_terminal_code",
+            )
+        )
+        if (
+            fields_complete
+            and self._get_ws_url("inbox", company)
+            and self._get_ws_url("query", company)
+            and self._get_ucfe_username(company)
+        ):
+            return False
+        return super()._is_connection_info_incomplete(company)
 
     def _get_report_params(self):
         # EXTEND l10n_uy_edi
@@ -203,16 +249,57 @@ class L10nUyEdiDocument(models.Model):
 
         return super().cron_l10n_uy_edi_get_vendor_bills(batch_size=batch_size)
 
+    @flag(FAST_UCFE_FLAG, "_ucfe_ws_call_cached_wsdl")
     def _ucfe_ws_call(self, company, endpoint, method, *args, **kwargs):
         # EXTEND l10n_uy_edi
         """Al validar facturas desde _post (cualquier usuario), el company llega sin sudo.
         Los campos de credenciales tienen groups="base.group_system", por lo que se necesita
         elevar privilegios para acceder a ellos.
 
-        Esto es neceasrio ya que este metodo aca lo llamamos directo desde el post() en
+        Esto es necesario ya que este metodo aca lo llamamos directo desde el post() en
         Odoo Oficial lo llama desde el asistente Send and Print que ya corre con move.sudo(),
         por eso no tenian este problema antes."""
         return super()._ucfe_ws_call(company.sudo(), endpoint, method, *args, **kwargs)
+
+    def _ucfe_ws_call_cached_wsdl(self, company, endpoint, method, *args, **kwargs):
+        # OVERRIDE l10n_uy_edi
+        """Same call as upstream, with two changes:
+
+        * The company goes with sudo, as in _ucfe_ws_call.
+        * The client takes the WSDL from the company zeep cache (res.company._get_zeep_client__) instead of
+          downloading it on every call. A POS sale makes two calls (send the CFE and get its PDF), and each one
+          downloaded the WSDL again.
+        """
+        company = company.sudo()
+        response = None
+        errors = []
+
+        if error := self._is_connection_info_incomplete(company):
+            return {"response": None, "errors": [error]}
+        url = self._get_ws_url(endpoint, company)
+        if url and not url.endswith("?wsdl"):
+            url += "?wsdl"
+        try:
+            client = self._ucfe_get_client(company, url)
+            if args:
+                response = client.service[method](*args)
+            else:
+                response = client.service[method](**kwargs)
+        except (Timeout, ConnectionError, HTTPError) as exp:
+            errors.append(self.env._("There was a problem with the connection with Uruware: %s", repr(exp)))
+
+        return self._process_response(response, errors)
+
+    def _ucfe_get_client(self, company, url):
+        """Zeep client for a UCFE endpoint, with the WSDL cached per company"""
+        username_token = UsernameToken(self._get_ucfe_username(company), company.l10n_uy_edi_ucfe_password)
+        try:
+            return company._get_zeep_client__(url, wsse=username_token, settings=Settings(raw_response=True))
+        except Exception:
+            # zeep caches every document (WSDL and the XSDs it imports) before parsing it: drop them all so an
+            # invalid one (e.g. a maintenance page) is not reused
+            company._get_zeep_cache__().clear()
+            raise
 
     # Metodos nuevos
 

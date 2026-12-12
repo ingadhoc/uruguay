@@ -57,6 +57,7 @@ Configuration
 3. Set your preferred report parameters for PDF generation
 4. Configure DGI certificate information if needed
 5. Set up addenda and mandatory legends conditions as required
+6. Feature flag ``l10n_uy_ux_fast_ucfe`` (system parameter ``saas_feature.l10n_uy_ux_fast_ucfe``, off by default, needs ``saas_client.feature_flag``): each Uruware call takes the WSDL from a per-company cache instead of downloading it, and the connection check only describes the company fields when some connection data is missing.
 
 Usage
 =====
