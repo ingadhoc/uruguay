@@ -714,3 +714,51 @@ msgstr ""
 #: model:ir.model,name:l10n_uy_ux.model_res_partner_update_from_padron_uy_wizard
 msgid "res.partner.update.from.padron.uy.wizard"
 msgstr ""
+
+#. module: l10n_uy_ux
+#. odoo-python
+#: code:addons/l10n_uy_ux/models/account_move.py:0
+msgid "DGI already answered this CFE, it cannot be sent again."
+msgstr "DGI ya respondió este CFE, no se puede enviar de nuevo."
+
+#. module: l10n_uy_ux
+#. odoo-python
+#: code:addons/l10n_uy_ux/models/l10n_uy_edi_document.py:0
+msgid ""
+"The CFE status could not be refreshed, the state confirmed by DGI is kept: "
+"%s"
+msgstr ""
+"No se pudo actualizar el estado del CFE, se conserva el estado confirmado "
+"por DGI: %s"
+
+#. module: l10n_uy_ux
+#: model:ir.model.fields,help:l10n_uy_ux.field_account_bank_statement_line__l10n_uy_edi_connection_error
+#: model:ir.model.fields,help:l10n_uy_ux.field_account_move__l10n_uy_edi_connection_error
+#: model:ir.model.fields,help:l10n_uy_ux.field_l10n_uy_edi_document__connection_error
+msgid ""
+"The last call to Uruware failed on transport (timeout, connection reset, "
+"HTTP error). We do not know whether the CFE reached DGI, so it must not be "
+"sent again until its state is queried successfully."
+msgstr ""
+"La última llamada a Uruware falló en el transporte (timeout, conexión "
+"cortada, error HTTP). No sabemos si el CFE llegó a DGI, así que no se debe "
+"enviar de nuevo hasta poder consultar su estado."
+
+#. module: l10n_uy_ux
+#: model:ir.model.fields,field_description:l10n_uy_ux.field_account_bank_statement_line__l10n_uy_edi_connection_error
+#: model:ir.model.fields,field_description:l10n_uy_ux.field_account_move__l10n_uy_edi_connection_error
+#: model:ir.model.fields,field_description:l10n_uy_ux.field_l10n_uy_edi_document__connection_error
+msgid "Uruware Connection Failed"
+msgstr "Falló la conexión con Uruware"
+
+#. module: l10n_uy_ux
+#. odoo-python
+#: code:addons/l10n_uy_ux/models/account_move.py:0
+msgid ""
+"We do not know whether this CFE reached DGI, so it cannot be sent again. Use"
+" \"Update DGI Status\" to know its real state, the scheduled action also "
+"retries it."
+msgstr ""
+"No sabemos si este CFE llegó a DGI, así que no se puede enviar de nuevo. Use"
+" \"Actualizar Estado DGI\" para conocer su estado real, la acción "
+"planificada también lo reintenta."
