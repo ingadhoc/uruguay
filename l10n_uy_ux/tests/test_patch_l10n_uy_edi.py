@@ -58,12 +58,25 @@ if tools.config.get("test_enable"):
             etree.SubElement(cod_item, "{%s}Cod" % CFE_NS["cfe"]).text = match["code"][:35]
             nro_lin_det.addnext(cod_item)
 
+    def _add_issuer_phone(expected_xml, phone):
+        """Adapta los XML esperados de l10n_uy_edi al comportamiento de l10n_uy_ux: el teléfono de la compañía
+        emisora se informa en el Emisor (A-C44 Telefono), inmediatamente después de RznSoc."""
+        if not phone:
+            return
+        for rzn_soc in expected_xml.findall(".//cfe:Emisor/cfe:RznSoc", CFE_NS):
+            telefono = etree.Element("{%s}Telefono" % CFE_NS["cfe"])
+            telefono.text = phone[:20]
+            rzn_soc.addnext(telefono)
+
     def _check_cfe_patch(self, invoice, expected_prefix, expected_xml_file):
         origin_get_tree = self.get_xml_tree_from_string
 
         def get_tree_with_cod_items(xml_string):
             tree = origin_get_tree(xml_string)
             _move_internal_reference_to_cod_items(tree)
+            # Only l10n_uy_edi templates use cfe_template; other modules (e.g. e-Resguardo) render their own Emisor
+            if invoice._l10n_uy_get_template_name().startswith("l10n_uy_edi."):
+                _add_issuer_phone(tree, invoice.company_id.phone)
             return tree
 
         with patch.object(TestUyEdi, "get_xml_tree_from_string", side_effect=get_tree_with_cod_items):
