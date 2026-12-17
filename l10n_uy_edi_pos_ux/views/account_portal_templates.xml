@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- A POS e-invoice shows the PDF of Uruware, asked by the controller before rendering, or the error.
+         Download stays: it asks Uruware again -->
+    <template id="portal_invoice_page" inherit_id="account.portal_invoice_page">
+        <!-- The sidebar script reads <main> and #wrapwrap of the iframe: hide it with an empty page that has them -->
+        <xpath expr="//iframe[@id='invoice_html']" position="attributes">
+            <attribute name="t-att-src">'about:blank' if invoice._l10n_uy_edi_pos_is_einvoice() else invoice.get_portal_url(report_type='html')</attribute>
+            <attribute name="t-att-srcdoc">'&lt;div id=&quot;wrapwrap&quot;&gt;&lt;main&gt;&lt;/main&gt;&lt;/div&gt;' if invoice._l10n_uy_edi_pos_is_einvoice() else None</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('o_portal_html_view')]" position="attributes">
+            <attribute name="class"/>
+            <attribute name="t-attf-class">o_portal_html_view position-relative bg-white shadow overflow-hidden #{'d-none' if invoice._l10n_uy_edi_pos_is_einvoice() else ''}</attribute>
+        </xpath>
+        <xpath expr="//iframe[@id='invoice_html']/.." position="after">
+            <t t-if="invoice._l10n_uy_edi_pos_is_einvoice()">
+                <div t-if="invoice._l10n_uy_edi_pos_has_legal_pdf()" class="o_l10n_uy_edi_pos_legal_pdf bg-white shadow">
+                    <!-- Mobile browsers do not render an embedded PDF: the pdf.js viewer of Odoo does -->
+                    <iframe t-att-src="invoice._l10n_uy_edi_pos_legal_pdf_viewer_url()" class="w-100 border-0" style="height: 80vh;"/>
+                    <div class="p-3 text-center">
+                        <a class="btn btn-primary" t-att-href="invoice.get_portal_url(report_type='pdf')" target="_blank">
+                            <i class="fa fa-file-pdf-o"/> View the tax receipt
+                        </a>
+                    </div>
+                </div>
+                <div t-else="" class="alert alert-danger" role="status">
+                    <h4 class="alert-heading">The tax receipt was not issued</h4>
+                    <p class="mb-0">The tax receipt (CFE) of this sale could not be issued because of an error, so there is no printable version yet. If you need it, leave us a comment below and we will send it to you.</p>
+                </div>
+            </t>
+        </xpath>
+    </template>
+
+</odoo>
