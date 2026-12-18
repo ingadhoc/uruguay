@@ -36,6 +36,8 @@ Functional description
 
 5. **Certificate Management**: Adds informational fields in settings to store DGI Certificate and associated key as backup for configuring them in Uruware prod/test when necessary.
 
+6. **Issuer Phone in the CFE**: Reports the issuer company phone in the CFE (field A-C44 "Teléfono Emisor") so Uruware can print it in the legal PDF. It takes the phone of the company that issues the invoice; if the company has no phone, the field is not sent.
+
 Installation
 ============
 

@@ -1,11 +1,11 @@
 {
     "name": """Uruguay - CFE Special Taxpayer Regimes""",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "category": "Accounting/Localizations/EDI",
     "countries": ["uy"],
     "author": "ADHOC SA",
     "depends": [
-        "l10n_uy_edi",
+        "l10n_uy_ux",
     ],
     "data": [
         "views/res_company_views.xml",
