@@ -5,7 +5,7 @@
     "countries": ["uy"],
     "author": "ADHOC SA",
     "depends": [
-        "l10n_uy_edi",
+        "l10n_uy_ux",
     ],
     "data": [
         "views/res_company_views.xml",
