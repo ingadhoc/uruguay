@@ -142,6 +142,15 @@ class AccountMove(models.Model):
             )
         return res
 
+    def _l10n_uy_edi_cfe_A_issuer(self):
+        # EXTENDS l10n_uy_edi
+        """A-C44 Teléfono Emisor: optional in every CFE, up to 2 repetitions, ALFA 20 (Formato CFE v25-2, page 29).
+        We report the issuer company phone so Uruware can print it in the legal representation."""
+        res = super()._l10n_uy_edi_cfe_A_issuer()
+        phone = (self.company_id.phone or "").strip()
+        res["l10n_uy_ux_telefono"] = [phone[:20]] if phone else []
+        return res
+
     def _l10n_uy_edi_cfe_C_totals(self, tax_details):
         # EXTENDS l10n_uy_edi
         """Cash rounding items go to MontoNF (A129) and CantLinDet (A126), so MntTotal (A124) keeps the sum of net

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <template id="cfe_template" inherit_id="l10n_uy_edi.cfe_template">
+        <!-- A-C44 Teléfono Emisor (optional, up to 2 repetitions). In the CFE schema it goes after
+             RznSoc/NomComercial/GiroEmis and before CorreoEmisor/CdgDGISucur; l10n_uy_edi does not report
+             NomComercial nor GiroEmis, so it goes right after RznSoc.
+             .get() is used because other modules reuse this template with their own emisor values. -->
+        <xpath expr="//Emisor/RznSoc" position="after">
+            <Telefono t-foreach="emisor.get('l10n_uy_ux_telefono') or []" t-as="telefono" t-out="telefono"/>
+        </xpath>
+    </template>
+
+</odoo>
