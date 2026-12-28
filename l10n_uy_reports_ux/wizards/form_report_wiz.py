@@ -479,11 +479,13 @@ class FormReportWiz(models.TransientModel):
             partner = move.commercial_partner_id
             moves_per_partner[partner] = moves_per_partner.get(partner, self.env["account.move"]) | move
 
+        # Odoo only uses a rate after its own date, so the rate of date_to is the one of the next day
+        ui_rate_date = fields.Date.add(self.date_to, days=1)
         lines = []
         problems = []
         for partner, moves in sorted(moves_per_partner.items(), key=lambda item: (item[0].name or "").lower()):
             amount = int(round(sum(moves.mapped("amount_total_signed"))))
-            amount_ui = company.currency_id._convert(amount, ui_currency, company, self.date_to)
+            amount_ui = company.currency_id._convert(amount, ui_currency, company, ui_rate_date)
             if float_compare(amount_ui, L10N_UY_3150_UI_THRESHOLD, precision_rounding=ui_currency.rounding) <= 0:
                 continue
 

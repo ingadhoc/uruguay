@@ -200,6 +200,18 @@ class TestForm3150(AccountTestInvoicingCommon):
         self.assertNotIn("Suarez Pedro", content)
         self.assertNotIn("Vega Marta", content)
 
+    def test_threshold_uses_the_ui_rate_of_the_closing_date(self):
+        """With the rate of the day before (1 UI = 20 UYU) nobody would be over the threshold"""
+        self.env["res.currency.rate"].create(
+            {
+                "name": fields.Date.subtract(self.date_to, days=1),
+                "currency_id": self.uyi.id,
+                "company_id": self.company.id,
+                "rate": 0.05,
+            }
+        )
+        self.assertIn("Perez Juan", self._get_file(self._get_wizard()))
+
     def test_the_amount_includes_the_taxes(self):
         """Exactly 70.000 UI without taxes stays out of the file, the same amount plus its VAT goes in"""
         partner = self._create_responsible("Ramos Elena", "22222222", "Ejido 1495")
