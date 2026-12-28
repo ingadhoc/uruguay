@@ -44,7 +44,21 @@ class TestL10nUyCurrencyUpdate(AccountTestInvoicingCommon):
 
     def test_bcu_rates(self):
         self.assertEqual(self.UYU.rate, 1.0)
-        test_date = fields.Date.today()
+        today = fields.Date.today()
+        # The BCU gives the rate of the next day, and Odoo only uses a rate after its own date
+        test_date = fields.Date.subtract(today, days=1)
+        # Without older rates Odoo would use the only one there is, whatever its date
+        self.env["res.currency.rate"].create(
+            [
+                {
+                    "name": fields.Date.subtract(today, days=10),
+                    "currency_id": currency.id,
+                    "company_id": self.env.company.id,
+                    "rate": 5.0,
+                }
+                for currency in self.ARS + self.EUR + self.USD + self.UYI
+            ]
+        )
         mocked_res = {
             "ARS": (28.57142857142857, test_date),
             "EUR": (0.021456809662928324, test_date),
