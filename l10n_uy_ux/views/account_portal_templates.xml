@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- The standard preview is only hidden: the sidebar script needs its iframe loaded -->
+    <template id="portal_invoice_page" inherit_id="account.portal_invoice_page">
+        <xpath expr="//iframe[@id='invoice_html']/.." position="before">
+            <t t-set="l10n_uy_legal_pdf_url" t-value="invoice._l10n_uy_ux_portal_legal_pdf_url()"/>
+            <div t-if="l10n_uy_legal_pdf_url" class="o_l10n_uy_legal_pdf bg-white shadow">
+                <iframe t-att-src="l10n_uy_legal_pdf_url" t-att-title="invoice.name" class="w-100 border-0" style="height: 80vh;"/>
+            </div>
+        </xpath>
+        <xpath expr="//iframe[@id='invoice_html']/.." position="attributes">
+            <attribute name="t-att-style">'display: none' if l10n_uy_legal_pdf_url else None</attribute>
+        </xpath>
+    </template>
+
+</odoo>

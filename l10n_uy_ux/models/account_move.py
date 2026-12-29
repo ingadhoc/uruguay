@@ -1,10 +1,12 @@
 import logging
+from urllib.parse import urlencode, urljoin
 
 from lxml import etree
 from markupsafe import Markup
 from odoo import _, api, fields, models
 from odoo.addons.l10n_uy_edi.models.res_partner import UY_RUT_DGI_CODE
 from odoo.exceptions import UserError, ValidationError
+from odoo.http import request
 from odoo.tools import safe_eval
 from odoo.tools.translate import code_translations
 
@@ -618,6 +620,23 @@ class AccountMove(models.Model):
             msg = self.env._("Error getting the PDF file: %s", errors)
             self.l10n_uy_edi_error = (self.l10n_uy_edi_error or "") + msg
             self.message_post(body=msg)
+
+    def _l10n_uy_ux_portal_legal_pdf_url(self):
+        """Viewer of the PDF of Uruware for the portal page, or False to keep the standard preview of Odoo."""
+        self.ensure_one()
+        if (
+            self.country_code != "UY"
+            or self.l10n_uy_edi_journal_type != "electronic"
+            or self.l10n_uy_edi_cfe_state not in ("received", "accepted")
+            or self.company_id.l10n_uy_edi_ucfe_env == "demo"
+            or not self.invoice_pdf_report_id
+        ):
+            return False
+        # Mobile browsers do not render an embedded PDF: the pdf.js viewer of Odoo does
+        # The viewer needs an absolute URL, on the same origin as the page
+        base_url = request.httprequest.url_root if request else self.get_base_url()
+        params = urlencode({"file": urljoin(base_url, self.get_portal_url(report_type="pdf"))})
+        return f"/web/static/lib/pdfjs/web/viewer.html?{params}#pagemode=none"
 
     def uy_ux_action_validate_cfe(self):
         """Check CFE XML valid files: 350: Validación de estructura de CFE
