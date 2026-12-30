@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="l10n_uy_edi_pos_ux.OrderReceipt" t-inherit="point_of_sale.OrderReceipt" t-inherit-mode="extension">
+        <!-- With a CFE, order_receipt.scss hides the standard receipt except before-footer, where other modules
+             print (e.g. the coupons of pos_loyalty): it goes after the legal content -->
+        <xpath expr="//div[hasclass('pos-receipt')]" position="attributes">
+            <attribute name="t-att-class">{'l10n-uy-cfe-receipt': l10nUyCfe}</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('pos-receipt')]/*[1]" position="before">
+            <t t-set="cfe" t-value="l10nUyCfe"/>
+            <div t-if="cfe" class="l10n-uy-cfe" style="position: relative;">
+                <div t-if="cfe.testing" class="text-center fw-bolder"
+                     style="position: absolute; top: 70px; left: 8%; right: 8%; z-index: 1; padding: 6px; color: #d00; border: 3px solid #d00; border-radius: 6px; background: rgba(255, 255, 255, 0.85); transform: rotate(-12deg); text-wrap: balance; -webkit-print-color-adjust: exact; print-color-adjust: exact;">TEST PRINTED REPRESENTATION, NOT VALID</div>
+                <img t-if="order.config.receiptLogoUrl" t-att-src="order.config.receiptLogoUrl" alt="Logo" class="pos-receipt-logo"/>
+                <div class="text-center pt-3">
+                    <div t-out="cfe.issuer.name"/>
+                    <div><t t-out="cfe.issuer.address"/> <t t-out="cfe.issuer.city"/></div>
+                    <div>RUC <t t-out="cfe.issuer.ruc"/></div>
+                </div>
+
+                <div class="pt-3">
+                    <div t-out="cfe.doc_type_name"/>
+                    <div class="d-flex">
+                        <span><t t-out="cfe.serie"/> <t t-out="cfe.number"/></span>
+                        <span class="ms-auto" t-if="cfe.credit">Payment: Credit</span>
+                        <span class="ms-auto" t-else="">Payment: Cash</span>
+                    </div>
+                </div>
+
+                <t t-if="cfe.is_invoice">
+                    <div class="border border-dark text-center p-1 mt-2">
+                        <div>BUYER RUC</div>
+                        <div t-out="cfe.receptor and cfe.receptor.doc"/>
+                    </div>
+                    <div t-if="cfe.receptor" class="pt-1">
+                        <div t-if="cfe.receptor.name">Name: <t t-out="cfe.receptor.name"/></div>
+                        <div t-if="cfe.receptor.address">Address: <t t-out="cfe.receptor.address"/></div>
+                        <div t-if="cfe.receptor.city">City: <t t-out="cfe.receptor.city"/></div>
+                    </div>
+                </t>
+                <t t-else="">
+                    <div class="border border-dark text-center p-1 mt-2">FINAL CONSUMER</div>
+                    <div t-if="cfe.receptor" class="text-center pt-1">
+                        <div t-out="cfe.receptor.name"/>
+                        <div><t t-out="cfe.receptor.country"/> <t t-out="cfe.receptor.doc_type"/> <t t-out="cfe.receptor.doc"/></div>
+                    </div>
+                </t>
+
+                <div class="pt-3">
+                    <div class="d-flex">
+                        <span>Date: <t t-out="cfe.date"/></span>
+                        <span class="ms-auto">Currency: <t t-out="cfe.currency"/></span>
+                    </div>
+                    <div>Due date: <t t-out="cfe.due_date"/></div>
+                    <div t-foreach="cfe.references" t-as="reference" t-key="reference_index">
+                        Reference:
+                        <t t-if="reference.number">
+                            <t t-out="reference.doc_type_name"/> <t t-out="reference.serie"/> <t t-out="reference.number"/>
+                            <t t-out="reference.currency"/><t t-out="l10nUyAmount(reference.amount)"/>
+                        </t>
+                        <t t-else="" t-out="reference.reason"/>
+                    </div>
+                </div>
+
+                <div class="pt-3">
+                    <t t-foreach="cfe.lines" t-as="line" t-key="line_index">
+                        <div class="d-flex">
+                            <span class="text-break" t-out="line.name"/>
+                            <span class="ms-auto ps-2 font-monospace" t-out="l10nUyAmount(line.amount)"/>
+                        </div>
+                        <div>
+                            <t t-out="l10nUyQty(line.qty)"/> <t t-out="line.uom"/> x <t t-out="l10nUyAmount(line.price_unit)"/>
+                            <t t-if="line.discount"> -Disc. <t t-out="l10nUyAmount(line.discount)"/></t>
+                        </div>
+                    </t>
+                </div>
+
+                <div class="border-top border-dark pt-2 mt-2">
+                    <t t-foreach="cfe.subtotals" t-as="subtotal" t-key="subtotal_index">
+                        <div class="d-flex">
+                            <span t-if="subtotal.kind == 'untaxed'">Untaxed subtotal</span>
+                            <span t-elif="subtotal.kind == 'export'">Exports and similar</span>
+                            <span t-elif="subtotal.kind == 'taxed'">Taxed subtotal <t t-out="subtotal.rate"/>%</span>
+                            <span t-elif="subtotal.kind == 'taxed_other'">Taxed subtotal, other rate</span>
+                            <span t-elif="subtotal.kind == 'vat'">VAT <t t-out="subtotal.rate"/>%</span>
+                            <span t-else="">VAT, other rate</span>
+                            <span class="ms-auto font-monospace" t-out="l10nUyAmount(subtotal.amount)"/>
+                        </div>
+                    </t>
+                    <div class="d-flex fw-bolder fs-4">
+                        <span>TOTAL</span>
+                        <span class="ms-auto font-monospace" t-out="l10nUyAmount(cfe.total)"/>
+                    </div>
+                </div>
+
+                <div class="border border-dark text-center p-1 mt-3">
+                    <div>ADDENDA</div>
+                    <div style="white-space:pre-line" t-out="cfe.addenda"/>
+                </div>
+
+                <div class="text-center pt-3">
+                    <img t-att-src="l10nUyCfeQrCode" class="pos-receipt-qrcode"/>
+                    <div class="pt-2">Security code: <t t-out="cfe.security_code"/></div>
+                    <div>The receipt can be verified at:</div>
+                    <div t-out="cfe.verify_url"/>
+                    <div>VAT up to date</div>
+                </div>
+
+                <div class="pt-3">
+                    <div class="text-center fw-bolder">DGI</div>
+                    <div class="d-flex border-bottom border-dark">
+                        <span class="w-50">CAE</span>
+                        <span class="w-25 text-center">Start</span>
+                        <span class="w-25 text-end">End</span>
+                    </div>
+                    <div class="d-flex">
+                        <span class="w-50" t-out="cfe.cae.number"/>
+                        <span class="w-25 text-center" t-out="cfe.cae.start"/>
+                        <span class="w-25 text-end" t-out="cfe.cae.end"/>
+                    </div>
+                    <div class="border border-dark text-center mt-2">Expiry date: <t t-out="cfe.cae.expiry"/></div>
+                </div>
+            </div>
+        </xpath>
+    </t>
+</templates>

@@ -1,0 +1,17 @@
+// The CFE replaces the standard receipt; before-footer stays, after the legal content
+.pos-receipt.l10n-uy-cfe-receipt > *:not(.l10n-uy-cfe):not(.before-footer) {
+    display: none !important;
+}
+
+// Scanners cannot read the coupon barcode at the standard size: print it at the full width of the receipt
+.pos-receipt.l10n-uy-cfe-receipt .coupon-container {
+    .col-4,
+    .col-8,
+    img {
+        width: 100%;
+    }
+
+    img {
+        transform: none !important;
+    }
+}
