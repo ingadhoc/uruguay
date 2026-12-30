@@ -8,7 +8,7 @@
     "category": "Localization",
     "countries": ["uy"],
     "license": "LGPL-3",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.1.0",
     "depends": [
         "l10n_uy_edi",
         "certificate",
